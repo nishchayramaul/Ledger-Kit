@@ -68,3 +68,8 @@ class AccountResponse(BaseModel):
     external_ref: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class AccountPage(BaseModel):
+    data: list[AccountResponse]
+    next_cursor: str | None

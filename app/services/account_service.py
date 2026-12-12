@@ -1,11 +1,23 @@
 from uuid import UUID
 
+from sqlakeyset import BadBookmark
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.error import AccountNotFound, DuplicateAccountCode, DuplicateExternalRef
+from app.core.error import (
+    AccountNotFound,
+    DuplicateAccountCode,
+    DuplicateExternalRef,
+    InvalidCursor,
+)
 from app.models.account import Account
-from app.repositories.account_repository import find_account_by_id, insert_account
+from app.models.enums import AccountType
+from app.repositories.account_repository import (
+    build_account_search,
+    find_account_by_id,
+    find_accounts_page,
+    insert_account,
+)
 from app.schemas.account import AccountCreate
 
 
@@ -30,3 +42,18 @@ def get_account(db: Session, tenant_id: UUID, account_id: UUID) -> Account:
     if account is None:
         raise AccountNotFound(f"Account {account_id} not found")
     return account
+
+
+def search_accounts(
+    db: Session,
+    tenant_id: UUID,
+    account_type: AccountType | None,
+    currency: str | None,
+    limit: int,
+    cursor: str | None,
+) -> tuple[list[Account], str | None]:
+    statement = build_account_search(tenant_id, account_type, currency)
+    try:
+        return find_accounts_page(db, statement, limit, cursor)
+    except BadBookmark as error:
+        raise InvalidCursor("Cursor is not valid; use next_cursor from a previous page") from error
