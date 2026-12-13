@@ -32,6 +32,3 @@ def get_health(
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return HealthResponse(status="degraded", db="unreachable")
     return HealthResponse(status="ok", db="ok")
-
-
-router.post("/admin/tenants")
