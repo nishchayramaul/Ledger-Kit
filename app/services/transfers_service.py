@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.error import TransferNotFound
+from app.core.error import DuplicateExternalRef, TransferNotFound
 from app.models.enums import NormalBalance
 from app.models.transfer import Transfer
 from app.repositories.transfers_repository import find_transfer_by_id, insert_posted_transfer
@@ -14,9 +15,17 @@ from app.services.journal_entry_service import add_journal_entry
 
 # the transfer, its entry and both postings are committed together or not at all
 def create_transfer(db: Session, tenant_id: UUID, transfer: TransferCreate) -> Transfer:
-    entry = add_journal_entry(db, tenant_id, build_transfer_entry(transfer))
-    created = insert_posted_transfer(db, tenant_id, transfer, entry.id)
-    db.commit()
+    try:
+        entry = add_journal_entry(db, tenant_id, build_transfer_entry(transfer))
+        created = insert_posted_transfer(db, tenant_id, transfer, entry.id)
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        if "uq_journal_entries_tenant_external_ref" in str(error.orig):
+            raise DuplicateExternalRef(
+                f"External reference {transfer.external_ref} already exists"
+            ) from error
+        raise
     return created
 
 
