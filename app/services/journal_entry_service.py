@@ -28,11 +28,17 @@ from app.schemas.journal_entry import JournalEntryCreate, PostingCreate
 
 
 def create_journal_entry(db: Session, tenant_id: UUID, entry: JournalEntryCreate) -> JournalEntry:
+    created = add_journal_entry(db, tenant_id, entry)
+    db.commit()
+    return created
+
+
+# validates and inserts the entry without committing, so callers can add rows in one transaction
+def add_journal_entry(db: Session, tenant_id: UUID, entry: JournalEntryCreate) -> JournalEntry:
     check_entry_is_balanced(entry.postings)
     check_posting_accounts(db, tenant_id, entry.postings)
     try:
-        created = insert_journal_entry(db, tenant_id, entry)
-        db.commit()
+        return insert_journal_entry(db, tenant_id, entry)
     except IntegrityError as error:
         db.rollback()
         if "uq_journal_entries_tenant_external_ref" in str(error.orig):
@@ -40,7 +46,6 @@ def create_journal_entry(db: Session, tenant_id: UUID, entry: JournalEntryCreate
                 f"External reference {entry.external_ref} already exists"
             ) from error
         raise
-    return created
 
 
 def get_journal_entry(db: Session, tenant_id: UUID, entry_id: UUID) -> JournalEntry:

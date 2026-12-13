@@ -18,3 +18,16 @@ class OverdraftPolicy(str, Enum):
     DISALLOW = "disallow"
     ALLOW = "allow"
     LIMIT = "limit"
+
+
+class TransferMode(str, Enum):
+    IMMEDIATE = "immediate"
+    HOLD = "hold"
+
+
+class TransferStatus(str, Enum):
+    POSTED = "posted"
+    HELD = "held"
+    CAPTURED = "captured"
+    VOIDED = "voided"
+    EXPIRED = "expired"

@@ -1,0 +1,50 @@
+from datetime import datetime, timezone
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.core.error import TransferNotFound
+from app.models.enums import NormalBalance
+from app.models.transfer import Transfer
+from app.repositories.transfers_repository import find_transfer_by_id, insert_posted_transfer
+from app.schemas.journal_entry import JournalEntryCreate, PostingCreate
+from app.schemas.transfer import TransferCreate
+from app.services.journal_entry_service import add_journal_entry
+
+
+# the transfer, its entry and both postings are committed together or not at all
+def create_transfer(db: Session, tenant_id: UUID, transfer: TransferCreate) -> Transfer:
+    entry = add_journal_entry(db, tenant_id, build_transfer_entry(transfer))
+    created = insert_posted_transfer(db, tenant_id, transfer, entry.id)
+    db.commit()
+    return created
+
+
+def get_transfer(db: Session, tenant_id: UUID, transfer_id: UUID) -> Transfer:
+    transfer = find_transfer_by_id(db, tenant_id, transfer_id)
+    if transfer is None:
+        raise TransferNotFound(f"Transfer {transfer_id} not found")
+    return transfer
+
+
+# the source account is debited and the destination account is credited
+def build_transfer_entry(transfer: TransferCreate) -> JournalEntryCreate:
+    return JournalEntryCreate(
+        description=transfer.description,
+        external_ref=transfer.external_ref,
+        effective_at=transfer.effective_at or datetime.now(timezone.utc),
+        postings=[
+            PostingCreate(
+                account_id=transfer.from_account_id,
+                direction=NormalBalance.DEBIT,
+                amount=transfer.amount,
+                currency=transfer.currency,
+            ),
+            PostingCreate(
+                account_id=transfer.to_account_id,
+                direction=NormalBalance.CREDIT,
+                amount=transfer.amount,
+                currency=transfer.currency,
+            ),
+        ],
+    )

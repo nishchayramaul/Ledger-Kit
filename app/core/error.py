@@ -57,3 +57,7 @@ class InvalidCursor(UnprocessableProblem):
 
 class InvalidDateRange(UnprocessableProblem):
     title = "Invalid date range"
+
+
+class TransferNotFound(NotFoundProblem):
+    title = "Transfer not found"

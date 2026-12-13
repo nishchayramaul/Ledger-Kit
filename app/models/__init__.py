@@ -1,5 +1,6 @@
 from app.models.account import Account
 from app.models.journal_entry import JournalEntry, Posting
 from app.models.tenant import Tenant
+from app.models.transfer import Transfer
 
-__all__ = ["Account", "JournalEntry", "Posting", "Tenant"]
+__all__ = ["Account", "JournalEntry", "Posting", "Tenant", "Transfer"]

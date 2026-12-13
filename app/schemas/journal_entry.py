@@ -8,6 +8,9 @@ from app.schemas.money import CurrencyCode, MinorUnits, PositiveMinorUnits
 
 MIN_POSTINGS_PER_ENTRY = 2
 
+Description = Annotated[str, StringConstraints(min_length=1, max_length=500)]
+ExternalRef = Annotated[str, StringConstraints(min_length=1, max_length=128)]
+
 
 class PostingCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -21,8 +24,8 @@ class PostingCreate(BaseModel):
 class JournalEntryCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    description: Annotated[str, StringConstraints(min_length=1, max_length=500)]
-    external_ref: Annotated[str, StringConstraints(min_length=1, max_length=128)] | None = None
+    description: Description
+    external_ref: ExternalRef | None = None
     effective_at: AwareDatetime
     postings: list[PostingCreate] = Field(min_length=MIN_POSTINGS_PER_ENTRY)
 
