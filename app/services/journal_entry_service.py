@@ -29,7 +29,9 @@ from app.repositories.journal_entry_repository import (
 )
 from app.schemas.journal_entry import EntryResponse, JournalEntryCreate, PostingCreate
 from app.services.account_balance_service import (
-    add_postings_to_balances,
+    add_changes_to_balances,
+    calculate_balance_changes,
+    check_overdraft_policies,
     lock_balances_for_postings,
 )
 from app.services.idempotency_service import finish_idempotency_key
@@ -61,9 +63,11 @@ def create_journal_entry(
 def add_journal_entry(db: Session, tenant_id: UUID, entry: JournalEntryCreate) -> JournalEntry:
     check_entry_is_balanced(entry.postings)
     accounts = check_posting_accounts(db, tenant_id, entry.postings)
-    lock_balances_for_postings(db, tenant_id, set(accounts))
+    changes = calculate_balance_changes(entry.postings, accounts)
+    balances = lock_balances_for_postings(db, tenant_id, set(accounts))
+    check_overdraft_policies(db, balances, changes, accounts)
     created = insert_journal_entry(db, tenant_id, entry)
-    add_postings_to_balances(db, entry.postings, accounts)
+    add_changes_to_balances(db, changes)
     return created
 
 

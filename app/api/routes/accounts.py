@@ -14,6 +14,7 @@ from app.schemas.account import (
     AccountCreate,
     AccountPage,
     AccountResponse,
+    AccountUpdate,
 )
 from app.schemas.money import CurrencyCode
 from app.services.account_service import (
@@ -21,6 +22,7 @@ from app.services.account_service import (
     get_account,
     get_account_balance,
     search_accounts,
+    update_account,
 )
 
 router = APIRouter(prefix="/api/v1/accounts", tags=["accounts"])
@@ -45,6 +47,16 @@ def get_account_by_id(
     tenant_id: Annotated[UUID, Depends(get_current_tenant_id)],
 ) -> Account:
     return get_account(db, tenant_id, account_id)
+
+
+@router.patch("/{account_id}", response_model=AccountResponse)
+def patch_account(
+    account_id: UUID,
+    update: AccountUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    tenant_id: Annotated[UUID, Depends(get_current_tenant_id)],
+) -> Account:
+    return update_account(db, tenant_id, account_id, update)
 
 
 @router.get("/{account_id}/balance", response_model=AccountBalanceResponse)

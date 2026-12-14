@@ -9,6 +9,7 @@ from pydantic import (
     StringConstraints,
     ValidationInfo,
     field_validator,
+    model_validator,
 )
 
 from app.core.config import get_settings
@@ -52,6 +53,22 @@ class AccountCreate(BaseModel):
         if policy != OverdraftPolicy.LIMIT and limit is not None:
             raise ValueError("only allowed when overdraft_policy is 'limit'")
         return limit
+
+
+# fields left out stay as they are; type, currency and code can never change
+class AccountUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: Annotated[str, StringConstraints(min_length=1, max_length=200)] | None = None
+    overdraft_policy: OverdraftPolicy | None = None
+    overdraft_limit: PositiveMinorUnits | None = None
+
+    @model_validator(mode="after")
+    def check_required_fields_are_not_null(self) -> "AccountUpdate":
+        for field in ("name", "overdraft_policy"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
 
 
 class AccountResponse(BaseModel):

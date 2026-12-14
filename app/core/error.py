@@ -69,3 +69,11 @@ class IdempotencyMismatch(UnprocessableProblem):
 
 class IdempotencyInProgress(ConflictProblem):
     title = "A request with this idempotency key is still in progress"
+
+
+class InsufficientFunds(UnprocessableProblem):
+    title = "Insufficient funds"
+
+
+class InvalidOverdraftLimit(UnprocessableProblem):
+    title = "Invalid overdraft limit"
