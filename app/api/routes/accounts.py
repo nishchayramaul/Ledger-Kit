@@ -1,16 +1,27 @@
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import Row
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_tenant_id
 from app.db.session import get_db
 from app.models.account import Account
 from app.models.enums import AccountType
-from app.schemas.account import AccountCreate, AccountPage, AccountResponse
+from app.schemas.account import (
+    AccountBalanceResponse,
+    AccountCreate,
+    AccountPage,
+    AccountResponse,
+)
 from app.schemas.money import CurrencyCode
-from app.services.account_service import create_account, get_account, search_accounts
+from app.services.account_service import (
+    create_account,
+    get_account,
+    get_account_balance,
+    search_accounts,
+)
 
 router = APIRouter(prefix="/api/v1/accounts", tags=["accounts"])
 
@@ -34,6 +45,15 @@ def get_account_by_id(
     tenant_id: Annotated[UUID, Depends(get_current_tenant_id)],
 ) -> Account:
     return get_account(db, tenant_id, account_id)
+
+
+@router.get("/{account_id}/balance", response_model=AccountBalanceResponse)
+def get_balance_by_account_id(
+    account_id: UUID,
+    db: Annotated[Session, Depends(get_db)],
+    tenant_id: Annotated[UUID, Depends(get_current_tenant_id)],
+) -> Row[Any]:
+    return get_account_balance(db, tenant_id, account_id)
 
 
 @router.get("", response_model=AccountPage)

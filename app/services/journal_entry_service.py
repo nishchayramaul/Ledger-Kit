@@ -16,6 +16,7 @@ from app.core.error import (
     PostingCurrencyMismatch,
     UnbalancedEntry,
 )
+from app.models.account import Account
 from app.models.enums import NormalBalance
 from app.models.idempotency_key import IdempotencyKey
 from app.models.journal_entry import JournalEntry
@@ -27,6 +28,10 @@ from app.repositories.journal_entry_repository import (
     insert_journal_entry,
 )
 from app.schemas.journal_entry import EntryResponse, JournalEntryCreate, PostingCreate
+from app.services.account_balance_service import (
+    add_postings_to_balances,
+    lock_balances_for_postings,
+)
 from app.services.idempotency_service import finish_idempotency_key
 
 
@@ -55,8 +60,11 @@ def create_journal_entry(
 # validates and inserts the entry without committing, so callers can add rows in one transaction
 def add_journal_entry(db: Session, tenant_id: UUID, entry: JournalEntryCreate) -> JournalEntry:
     check_entry_is_balanced(entry.postings)
-    check_posting_accounts(db, tenant_id, entry.postings)
-    return insert_journal_entry(db, tenant_id, entry)
+    accounts = check_posting_accounts(db, tenant_id, entry.postings)
+    lock_balances_for_postings(db, tenant_id, set(accounts))
+    created = insert_journal_entry(db, tenant_id, entry)
+    add_postings_to_balances(db, entry.postings, accounts)
+    return created
 
 
 def get_journal_entry(db: Session, tenant_id: UUID, entry_id: UUID) -> JournalEntry:
@@ -107,8 +115,10 @@ def check_entry_is_balanced(postings: list[PostingCreate]) -> None:
         raise UnbalancedEntry("Debits must equal credits in every currency", imbalances=imbalances)
 
 
-# every posting account must belong to the tenant and use the posting's currency
-def check_posting_accounts(db: Session, tenant_id: UUID, postings: list[PostingCreate]) -> None:
+# every posting account must belong to the tenant and use the posting's currency; returns them
+def check_posting_accounts(
+    db: Session, tenant_id: UUID, postings: list[PostingCreate]
+) -> dict[UUID, Account]:
     account_ids = {posting.account_id for posting in postings}
     accounts = {account.id: account for account in find_accounts_by_ids(db, tenant_id, account_ids)}
     missing = account_ids - accounts.keys()
@@ -123,3 +133,4 @@ def check_posting_accounts(db: Session, tenant_id: UUID, postings: list[PostingC
         raise PostingCurrencyMismatch(
             "Posting currency must match the account currency", account_ids=mismatched
         )
+    return accounts

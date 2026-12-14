@@ -1,6 +1,8 @@
+from typing import Any
 from uuid import UUID
 
 from sqlakeyset import BadBookmark
+from sqlalchemy import Row
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,6 +14,7 @@ from app.core.error import (
 )
 from app.models.account import Account
 from app.models.enums import AccountType
+from app.repositories.account_balance_repository import find_account_balance
 from app.repositories.account_repository import (
     build_account_search,
     find_account_by_id,
@@ -42,6 +45,13 @@ def get_account(db: Session, tenant_id: UUID, account_id: UUID) -> Account:
     if account is None:
         raise AccountNotFound(f"Account {account_id} not found")
     return account
+
+
+def get_account_balance(db: Session, tenant_id: UUID, account_id: UUID) -> Row[Any]:
+    balance = find_account_balance(db, tenant_id, account_id)
+    if balance is None:
+        raise AccountNotFound(f"Account {account_id} not found")
+    return balance
 
 
 def search_accounts(

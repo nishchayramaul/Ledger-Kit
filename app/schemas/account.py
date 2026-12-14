@@ -73,3 +73,13 @@ class AccountResponse(BaseModel):
 class AccountPage(BaseModel):
     data: list[AccountResponse]
     next_cursor: str | None
+
+
+class AccountBalanceResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    account_id: UUID
+    posted: MinorUnits = Field(validation_alias="posted_minor")
+    available: MinorUnits = Field(validation_alias="available_minor")
+    currency: str
+    updated_at: datetime | None
