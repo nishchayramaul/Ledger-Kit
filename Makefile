@@ -1,6 +1,6 @@
 ALEMBIC = uv run alembic
 
-.PHONY: up run seed lint typecheck test check db-up db-down db-reset migrate migrate-status migrate-history migrate-preview migrate-rollback migration migration-auto
+.PHONY: up run seed cleanup-idempotency lint typecheck test check db-up db-down db-reset migrate migrate-status migrate-history migrate-preview migrate-rollback migration migration-auto
 
 up: migrate run
 
@@ -9,6 +9,9 @@ run:
 
 seed:
 	uv run python -m app.scripts.seed_demo_data
+
+cleanup-idempotency:
+	uv run python -m app.scripts.delete_expired_idempotency_keys
 
 lint:
 	uv run ruff check .

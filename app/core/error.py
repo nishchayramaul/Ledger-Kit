@@ -61,3 +61,11 @@ class InvalidDateRange(UnprocessableProblem):
 
 class TransferNotFound(NotFoundProblem):
     title = "Transfer not found"
+
+
+class IdempotencyMismatch(UnprocessableProblem):
+    title = "Idempotency key was used with a different request"
+
+
+class IdempotencyInProgress(ConflictProblem):
+    title = "A request with this idempotency key is still in progress"

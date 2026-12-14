@@ -31,3 +31,8 @@ class TransferStatus(str, Enum):
     CAPTURED = "captured"
     VOIDED = "voided"
     EXPIRED = "expired"
+
+
+class IdempotencyKeyStatus(str, Enum):
+    IN_PROGRESS = "in_progress"
+    DONE = "done"

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from http import HTTPStatus
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
@@ -6,18 +7,28 @@ from sqlalchemy.orm import Session
 
 from app.core.error import DuplicateExternalRef, TransferNotFound
 from app.models.enums import NormalBalance
+from app.models.idempotency_key import IdempotencyKey
 from app.models.transfer import Transfer
 from app.repositories.transfers_repository import find_transfer_by_id, insert_posted_transfer
 from app.schemas.journal_entry import JournalEntryCreate, PostingCreate
-from app.schemas.transfer import TransferCreate
+from app.schemas.transfer import TransferCreate, TransferResponse
+from app.services.idempotency_service import finish_idempotency_key
 from app.services.journal_entry_service import add_journal_entry
 
 
 # the transfer, its entry and both postings are committed together or not at all
-def create_transfer(db: Session, tenant_id: UUID, transfer: TransferCreate) -> Transfer:
+def create_transfer(
+    db: Session,
+    tenant_id: UUID,
+    transfer: TransferCreate,
+    claimed_key: IdempotencyKey | None = None,
+) -> Transfer:
     try:
         entry = add_journal_entry(db, tenant_id, build_transfer_entry(transfer))
         created = insert_posted_transfer(db, tenant_id, transfer, entry.id)
+        if claimed_key is not None:
+            response_body = TransferResponse.model_validate(created).model_dump(mode="json")
+            finish_idempotency_key(db, claimed_key, HTTPStatus.CREATED, response_body)
         db.commit()
     except IntegrityError as error:
         db.rollback()

@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     app_health_db_timeout_ms: int = Field(default=2000, gt=0)
     app_default_tenant_id: UUID | None = None
     app_supported_currencies: list[str] = ["INR", "USD", "EUR", "GBP", "SGD"]
+    app_idempotency_key_ttl_hours: int = Field(default=24, gt=0)
+    app_idempotency_lock_timeout_seconds: int = Field(default=60, gt=0)
 
     model_config = SettingsConfigDict(
         env_file=".env",

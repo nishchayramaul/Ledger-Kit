@@ -1,5 +1,6 @@
 from collections import defaultdict
 from datetime import datetime
+from http import HTTPStatus
 from uuid import UUID
 
 from sqlakeyset import BadBookmark
@@ -16,6 +17,7 @@ from app.core.error import (
     UnbalancedEntry,
 )
 from app.models.enums import NormalBalance
+from app.models.idempotency_key import IdempotencyKey
 from app.models.journal_entry import JournalEntry
 from app.repositories.account_repository import find_accounts_by_ids
 from app.repositories.journal_entry_repository import (
@@ -24,12 +26,21 @@ from app.repositories.journal_entry_repository import (
     find_journal_entry_by_id,
     insert_journal_entry,
 )
-from app.schemas.journal_entry import JournalEntryCreate, PostingCreate
+from app.schemas.journal_entry import EntryResponse, JournalEntryCreate, PostingCreate
+from app.services.idempotency_service import finish_idempotency_key
 
 
-def create_journal_entry(db: Session, tenant_id: UUID, entry: JournalEntryCreate) -> JournalEntry:
+def create_journal_entry(
+    db: Session,
+    tenant_id: UUID,
+    entry: JournalEntryCreate,
+    claimed_key: IdempotencyKey | None = None,
+) -> JournalEntry:
     try:
         created = add_journal_entry(db, tenant_id, entry)
+        if claimed_key is not None:
+            response_body = EntryResponse.model_validate(created).model_dump(mode="json")
+            finish_idempotency_key(db, claimed_key, HTTPStatus.CREATED, response_body)
         db.commit()
     except IntegrityError as error:
         db.rollback()
